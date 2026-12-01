@@ -19,6 +19,18 @@ local autoTimer = 0
 local celebration
 local fonts = {}
 local tools       -- test and screenshot helpers, only loaded when asked for
+local touch = love.system.getOS() == "Android" or love.system.getOS() == "iOS"
+local pointer = { x = 0, y = 0 }  -- last mouse or finger position
+local buttons = {}
+
+local function undo()
+	held = nil
+	if game:undo() then celebration = nil end
+end
+
+local function toggleDraw()
+	game.drawCount = (game.drawCount == 1) and 3 or 1
+end
 
 local function updateView()
 	local w, h = love.graphics.getDimensions()
@@ -27,6 +39,39 @@ local function updateView()
 	view.y = (h - Layout.height * view.scale) / 2
 	fonts.hud = love.graphics.newFont(math.max(12, math.floor(34 * view.scale)))
 	fonts.big = love.graphics.newFont(math.max(20, math.floor(110 * view.scale)))
+
+	-- Undo / New / Draw buttons: down the right-hand margin on wide screens
+	-- such as phones, otherwise along the bottom row
+	local names = { "Undo", "New game", "Draw" }
+	buttons = {}
+	local margin = view.x
+	if margin >= h * 0.14 then
+		local bw = math.min(margin - 24, h * 0.32)
+		local bh = math.min(h * 0.16, 140)
+		local bx = w - margin + (margin - bw) / 2
+		local top = (h - (#names * bh + (#names - 1) * bh * 0.25)) / 2
+		for i, name in ipairs(names) do
+			buttons[i] = { name = name, x = bx, y = top + (i - 1) * bh * 1.25, w = bw, h = bh }
+		end
+		fonts.button = love.graphics.newFont(math.max(14, math.floor(bh * 0.3)))
+	else
+		local bh = math.max(28, 52 * view.scale)
+		fonts.button = love.graphics.newFont(math.max(12, math.floor(bh * 0.45)))
+		local x = view.x + (Layout.width - 40) * view.scale
+		for i = #names, 1, -1 do
+			local bw = fonts.button:getWidth(names[i] == "Draw" and "Draw 3" or names[i]) + bh
+			x = x - bw
+			buttons[i] = { name = names[i], x = x, y = view.y + 1378 * view.scale, w = bw, h = bh }
+			x = x - bh * 0.3
+		end
+	end
+	fonts.buttonPos = margin >= h * 0.14 and "side" or "bottom"
+end
+
+local function buttonAt(x, y)
+	for _, b in ipairs(buttons) do
+		if x >= b.x and x <= b.x + b.w and y >= b.y and y <= b.y + b.h then return b end
+	end
 end
 
 local function toBoard(x, y)
@@ -127,7 +172,7 @@ function love.update(dt)
 		end
 	end
 	if held then
-		local mx, my = toBoard(love.mouse.getPosition())
+		local mx, my = toBoard(pointer.x, pointer.y)
 		if held.fakeX then mx, my = held.fakeX, held.fakeY end
 		local pile = game.piles[held.from]
 		for i = held.index, #pile do
@@ -148,7 +193,19 @@ local function autoMove(id, index, foundationOnly)
 	end
 end
 
+function love.mousemoved(x, y)
+	pointer.x, pointer.y = x, y
+end
+
 function love.mousepressed(x, y, button)
+	pointer.x, pointer.y = x, y
+	local b = button == 1 and buttonAt(x, y)
+	if b then
+		if b.name == "Undo" then undo()
+		elseif b.name == "New game" then newGame()
+		else toggleDraw() end
+		return
+	end
 	if game.won then
 		if button == 1 then newGame() end
 		return
@@ -199,10 +256,9 @@ function love.keypressed(key)
 	elseif key == "n" then
 		newGame()
 	elseif key == "u" or (ctrl and key == "z") then
-		held = nil
-		if game:undo() then celebration = nil end
+		undo()
 	elseif key == "3" then
-		game.drawCount = (game.drawCount == 1) and 3 or 1
+		toggleDraw()
 	elseif key == "f11" then
 		love.window.setFullscreen(not love.window.getFullscreen())
 	end
@@ -223,20 +279,33 @@ end
 local function drawHud()
 	local s = view.scale
 	local text = string.format("Moves %d     Time %s     Draw %d", game.moves, clock(), game.drawCount)
-	local help = "Double-click to send a card  ·  U undo  ·  N new game  ·  3 draw one/three"
+	local help = touch and "Double-tap a card to send it" or "Double-click to send a card"
 	love.graphics.setFont(fonts.hud)
 	local y = view.y + 1385 * s
 	love.graphics.setColor(1, 1, 1, 0.85)
 	love.graphics.print(text, view.x + 40 * s, y)
-	love.graphics.setColor(1, 1, 1, 0.5)
-	love.graphics.print(help, view.x + (Layout.width - 40) * s - fonts.hud:getWidth(help), y)
+	local left = buttons[1] and buttons[1].x or view.x + (Layout.width - 40) * s
+	local hx = (fonts.buttonPos == "side") and view.x + (Layout.width - 40) * s or left - 30 * s
+	if hx - fonts.hud:getWidth(help) > view.x + 40 * s + fonts.hud:getWidth(text) + 30 * s then
+		love.graphics.setColor(1, 1, 1, 0.5)
+		love.graphics.print(help, hx - fonts.hud:getWidth(help), y)
+	end
+	love.graphics.setFont(fonts.button)
+	for _, b in ipairs(buttons) do
+		local label = b.name == "Draw" and ("Draw " .. (game.drawCount == 1 and 3 or 1)) or b.name
+		love.graphics.setColor(0, 0, 0, 0.35)
+		love.graphics.rectangle("fill", b.x, b.y, b.w, b.h, b.h * 0.2, b.h * 0.2)
+		love.graphics.setColor(1, 1, 1, 0.75)
+		love.graphics.rectangle("line", b.x, b.y, b.w, b.h, b.h * 0.2, b.h * 0.2)
+		love.graphics.print(label, b.x + (b.w - fonts.button:getWidth(label)) / 2, b.y + (b.h - fonts.button:getHeight()) / 2)
+	end
 	love.graphics.setColor(1, 1, 1)
 end
 
 local function drawWin()
 	local w, h = love.graphics.getDimensions()
 	local msg = "You win!"
-	local sub = string.format("%d moves in %s  —  click or press N to play again", game.moves, clock())
+	local sub = string.format("%d moves in %s  —  " .. (touch and "tap" or "click or press N") .. " to play again", game.moves, clock())
 	love.graphics.setFont(fonts.big)
 	local tx, ty = (w - fonts.big:getWidth(msg)) / 2, h * 0.42
 	local panelW = math.max(fonts.big:getWidth(msg), fonts.hud:getWidth(sub)) + 80 * view.scale

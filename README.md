@@ -15,7 +15,18 @@ You need [LÖVE 11](https://love2d.org). From this folder:
 * Once every card is face up and the stock is empty, the game finishes itself.
 * **U** or **Ctrl+Z** undo · **N** new game · **3** switch between draw one and draw three · **F11** fullscreen · **Esc** quit
 
-The window can be resized; the board scales to fit.
+The window can be resized; the board scales to fit. The Undo, New game and Draw buttons do the same as the keys.
+
+### On a phone
+
+1. Install **LÖVE for Android** from the Play Store.
+2. Download [klondike.love](https://github.com/soupfly/klondike_game/releases/latest/download/klondike.love) and open it with LÖVE.
+
+Drag cards with your finger and double-tap a card to send it where it fits.
+
+To make the file yourself:
+
+    zip -9 klondike.love *.lua background.png tileset.png LICENSE
 
 ## Code
 

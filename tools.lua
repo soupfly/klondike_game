@@ -1,6 +1,7 @@
 -- Developer helpers. Not used in normal play.
 --   love . --test         check the rules by playing hundreds of games with a bot
 --   love . --shot DIR     save screenshots of a few game states into DIR
+--                         (add --size 1170x540 for a phone-shaped window)
 
 local Game = require "game"
 local Rules = require "rules"
@@ -205,6 +206,13 @@ function Tools.start(args, game, hooks)
 		end
 		if a == "--shot" then
 			shot = { dir = args[i + 1] or ".", game = game, hooks = hooks, t = 0, step = 0 }
+		end
+		if a == "--size" then  -- e.g. --size 1170x540 to see a phone-shaped screen
+			local w, h = (args[i + 1] or ""):match("^(%d+)x(%d+)$")
+			if w then
+				love.window.setMode(tonumber(w), tonumber(h), { resizable = true })
+				love.resize()
+			end
 		end
 	end
 end
