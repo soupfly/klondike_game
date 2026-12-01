@@ -33,28 +33,36 @@ local function toggleDraw()
 end
 
 local function updateView()
-	local w, h = love.graphics.getDimensions()
-	view.scale = math.min(w / Layout.width, h / Layout.height)
-	view.x = (w - Layout.width * view.scale) / 2
-	view.y = (h - Layout.height * view.scale) / 2
-	fonts.hud = love.graphics.newFont(math.max(12, math.floor(34 * view.scale)))
-	fonts.big = love.graphics.newFont(math.max(20, math.floor(110 * view.scale)))
+	-- on phones the status bar, notch and navigation bar can cover parts of
+	-- the window, so everything is laid out inside the safe area
+	local sx, sy, sw, sh = 0, 0, love.graphics.getDimensions()
+	if love.window.getSafeArea then sx, sy, sw, sh = love.window.getSafeArea() end
+	view.scale = math.min(sw / Layout.width, sh / Layout.height)
+	local boardW = Layout.width * view.scale
+	view.x = sx + (sw - boardW) / 2
+	view.y = sy + (sh - Layout.height * view.scale) / 2
 
-	-- Undo / New / Draw buttons: down the right-hand margin on wide screens
+	-- Undo / New / Draw buttons: in a column beside the board on wide screens
 	-- such as phones, otherwise along the bottom row
 	local names = { "Undo", "New game", "Draw" }
 	buttons = {}
-	local margin = view.x
-	if margin >= h * 0.14 then
-		local bw = math.min(margin - 24, h * 0.32)
-		local bh = math.min(h * 0.16, 140)
-		local bx = w - margin + (margin - bw) / 2
-		local top = (h - (#names * bh + (#names - 1) * bh * 0.25)) / 2
+	local free = sw - boardW
+	fonts.buttonPos = free >= sh * 0.3 and "side" or "bottom"
+	if fonts.buttonPos == "side" then
+		local gap = sh * 0.04
+		local bw = math.min(free - gap * 2, sh * 0.42)
+		local bh = math.min(sh * 0.17, 160)
+		view.x = sx + (sw - (boardW + gap + bw)) / 2
+		local bx = view.x + boardW + gap
+		local top = sy + (sh - (#names * bh + (#names - 1) * bh * 0.25)) / 2
 		for i, name in ipairs(names) do
 			buttons[i] = { name = name, x = bx, y = top + (i - 1) * bh * 1.25, w = bw, h = bh }
 		end
 		fonts.button = love.graphics.newFont(math.max(14, math.floor(bh * 0.3)))
-	else
+	end
+	fonts.hud = love.graphics.newFont(math.max(12, math.floor(34 * view.scale)))
+	fonts.big = love.graphics.newFont(math.max(20, math.floor(110 * view.scale)))
+	if fonts.buttonPos == "bottom" then
 		local bh = math.max(28, 52 * view.scale)
 		fonts.button = love.graphics.newFont(math.max(12, math.floor(bh * 0.45)))
 		local x = view.x + (Layout.width - 40) * view.scale
@@ -65,7 +73,6 @@ local function updateView()
 			x = x - bh * 0.3
 		end
 	end
-	fonts.buttonPos = margin >= h * 0.14 and "side" or "bottom"
 end
 
 local function buttonAt(x, y)
