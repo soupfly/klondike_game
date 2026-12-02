@@ -1,1 +1,6 @@
 *.love
+android-build/
+*.apk
+*.keystore
+klondike-keystore.txt
+*.idsig

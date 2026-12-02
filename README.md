@@ -19,8 +19,9 @@ The window can be resized; the board scales to fit. The Undo, New game and Draw 
 
 ### On a phone
 
-1. Install **LÖVE for Android** from the Play Store.
-2. Download [klondike.love](https://github.com/soupfly/klondike_game/releases/latest/download/klondike.love) and open it with LÖVE.
+Download [Klondike-1.0.apk](https://github.com/soupfly/klondike_game/releases/latest/download/Klondike-1.0.apk), open it and allow installing from that source when Android asks.
+
+Or, with **LÖVE for Android** from the Play Store, download [klondike.love](https://github.com/soupfly/klondike_game/releases/latest/download/klondike.love) and open it with LÖVE.
 
 Drag cards with your finger and double-tap a card to send it where it fits.
 
